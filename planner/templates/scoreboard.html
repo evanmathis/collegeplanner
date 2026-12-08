@@ -113,14 +113,14 @@
 {% if missed %}
 <section>
   <h2>Got away</h2>
-  <p class="small muted">These passed their date without being done. Every dated item is a fresh chance.</p>
+  <p class="small muted">These passed their date without being done on time. Every dated item is a fresh chance.</p>
   <ul class="plain">
   {% for r in missed %}{% set it = r.item %}
     <li>{{ it.title }} <small class="muted">due {{ it.due_date.strftime('%b %-d') if it.due_date else '' }} · {{ r.value|money }}</small>
       {% if is_parent %}
       <form method="post" action="{{ url_for('planner.verify', kind=r.kind, id=it.id) }}" class="inline">
         {{ csrf() }}<input type="hidden" name="next" value="{{ request.full_path }}">
-        <button class="link small" name="action" value="excuse" title="Take it out of the game: it no longer counts either way">Excuse</button>
+        {% if it.done %}<button class="link small" name="action" value="excuse" title="Done, just checked off late: count it as on time">Excuse (count as on time)</button>{% else %}<button class="link small" name="action" value="excuse" title="Take it out of the game: it no longer counts either way">Excuse</button>{% endif %}
       </form>{% endif %}</li>
   {% endfor %}
   </ul>
@@ -146,7 +146,7 @@
     <li>{{ board.pot|money }} is split across everything in the game, by points. Bigger steps (applications, portfolios) are worth more.</li>
     <li>Tick an item off on or before its due date, then a parent verifies it and picks the points. That money is yours.</li>
     <li>If a parent sends it back, fix it and tick it off again before the due date.</li>
-    <li>Anything not done by its due date is missed. Things due before {{ board.start.strftime('%b %-d, %Y') }} don't count.</li>
+    <li>Anything not done by its due date is missed. If it was done on time but ticked off late, a parent can excuse it so it counts as on time. Things due before {{ board.start.strftime('%b %-d, %Y') }} don't count.</li>
   </ul>
 </details>
 {% endblock %}

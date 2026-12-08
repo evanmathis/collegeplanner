@@ -72,9 +72,16 @@ def verify(kind, id):
         flash(f"Sent back to Cian: {item.title}.")
     elif action in ("excuse", "unexcuse"):
         item.excused = action == "excuse"
-        game.log(who, ("Took out of the game: " if item.excused else "Put back in the game: ")
-                 + item.title + (f" ({note})" if note else ""))
-        flash(f"{'Taken out of' if item.excused else 'Back in'} the game: {item.title}.")
+        if not item.excused:
+            what, msg = "Put back in the game: ", "Back in the game"
+        elif item.done:
+            what, msg = "Counted as on time: ", "Counted as on time"
+        else:
+            what, msg = "Took out of the game: ", "Taken out of the game"
+        game.log(who, what + item.title + (f" ({note})" if note else ""))
+        flash(f"{msg}: {item.title}."
+              + (" Verify it to add it to the pot." if item.excused and item.done
+                 and item.verify_status != "verified" else ""))
     else:
         abort(400)
     db.session.commit()
