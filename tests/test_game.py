@@ -199,3 +199,33 @@ def test_streak(app):
         board = game.scoreboard()
         # "Already late" (missed) comes first by date, then "Small step" (earned).
         assert board["streak"] == 1 and board["best_streak"] == 1
+
+
+def test_excusing_a_late_check_off_counts_as_on_time(app):
+    k = ids(app)
+    evan = login(app, "Evan", "1234")
+    kind, i = k["Already late"]
+    with app.app_context():  # done on time, but ticked off a day after the due date
+        t = db.session.get(Task, i)
+        t.done, t.done_at = True, datetime.now()
+        db.session.commit()
+        assert game.scoreboard()["money"]["missed"] == 50
+    html = evan.get("/scoreboard").get_data(as_text=True)
+    assert "count as on time" in html
+    evan.post(f"/verify/{kind}/{i}", data={"_csrf": token(evan), "action": "excuse"})
+    with app.app_context():
+        board = game.scoreboard()
+        assert board["total_points"] == 50  # still in the game
+        assert board["money"]["missed"] == 0 and board["money"]["pending"] == 50
+    evan.post(f"/verify/{kind}/{i}", data={"_csrf": token(evan), "action": "verify",
+                                           "points": "10"})
+    with app.app_context():
+        board = game.scoreboard()
+        assert board["money"]["earned"] == 50 and board["owed"] == 50
+    # Already verified before the excuse: earns straight away.
+    evan.post(f"/verify/{kind}/{i}", data={"_csrf": token(evan), "action": "unexcuse"})
+    with app.app_context():
+        assert game.scoreboard()["money"]["earned"] == 0
+    evan.post(f"/verify/{kind}/{i}", data={"_csrf": token(evan), "action": "excuse"})
+    with app.app_context():
+        assert game.scoreboard()["money"]["earned"] == 50

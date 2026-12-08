@@ -8,8 +8,11 @@ Rules (parents can change the pot, start date, points and pause it):
   sends it back with a note so Cian can fix it and mark it done again.
 - Earned = verified points on items done on time. Missed = items not done by their
   due date (and any points a parent didn't award). Nothing ever goes negative.
-- Items due before the start date, while the game was paused, for schools not on the
-  list, or excused by a parent don't count either way.
+- Items due before the start date, while the game was paused, or for schools not on the
+  list don't count either way.
+- A parent can excuse an item. If Cian had marked it done (just late), it counts as
+  on time and can be verified for points as usual. If it isn't done, it's taken out
+  of the game and doesn't count either way.
 - The app only tracks money; parents record what they've paid.
 """
 from collections import OrderedDict
@@ -90,7 +93,7 @@ def item_points(item):
 
 def counts(item, start, pauses):
     """Whether this item is part of the game at all."""
-    if item_points(item) == 0 or item.excused:
+    if item_points(item) == 0 or (item.excused and not item.done):
         return False
     if item.school is not None and not item.school.on_list:
         return False
@@ -106,7 +109,8 @@ def counts(item, start, pauses):
 
 
 def on_time(item):
-    return item.done_at is not None and (item.due_date is None
+    """Done on or before the due date, or done late and excused by a parent."""
+    return item.done_at is not None and (item.excused or item.due_date is None
                                          or item.done_at.date() <= item.due_date)
 
 

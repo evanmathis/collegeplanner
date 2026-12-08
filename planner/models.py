@@ -104,7 +104,7 @@ class GameItem:
     verified_by = db.Column(db.String(80), default="")
     verified_at = db.Column(db.DateTime)
     verify_note = db.Column(db.Text, default="")
-    excused = db.Column(db.Boolean, default=False)  # a parent took it out of the game
+    excused = db.Column(db.Boolean, default=False)  # done late: counts as on time; not done: out of the game
 
 
 class Deadline(GameItem, db.Model):
