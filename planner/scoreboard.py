@@ -41,6 +41,47 @@ def scoreboard():
                            logs=logs, payouts=payouts)
 
 
+def verify_item(item, who, raw_points, note):
+    """Mark a done item verified, clamping the points to its range. Returns the points."""
+    try:
+        points = int(raw_points if raw_points not in (None, "") else item.points_max or 0)
+    except ValueError:
+        points = item.points_max or 0
+    lo, hi = item.points_min or 0, item.points_max or 0
+    points = max(min(points, hi), min(lo, hi))
+    item.verify_status, item.verified_points = "verified", points
+    item.verified_by, item.verified_at, item.verify_note = who, datetime.now(), note
+    game.log(who, f"Verified {item.title}: {points} of {hi} points"
+                  + (f" ({note})" if note else ""))
+    return points
+
+
+@bp.route("/verify-selected", methods=["POST"])
+def verify_selected():
+    """Verify several items at once from the checkboxes on the scoreboard."""
+    require_parent()
+    who = current_user()["name"]
+    done = []
+    for key in dict.fromkeys(request.form.getlist("item")):
+        kind, _, raw_id = key.partition(":")
+        if kind not in MODELS or not raw_id.isdigit():
+            continue
+        item = db.session.get(MODELS[kind], int(raw_id))
+        # Only items Cian has marked done and that aren't verified yet.
+        if item is None or not item.done or item.verify_status == "verified":
+            continue
+        note = request.form.get(f"note_{kind}_{item.id}", "").strip()[:500]
+        verify_item(item, who, request.form.get(f"points_{kind}_{item.id}"), note)
+        done.append(item)
+    if done:
+        db.session.commit()
+        pts = sum(i.verified_points or 0 for i in done)
+        flash(f"Verified {len(done)} item{'s' if len(done) != 1 else ''}, {pts} points.")
+    else:
+        flash("Tick the items you want to verify first.")
+    return redirect(safe_next(request.form.get("next"), url_for("planner.scoreboard")))
+
+
 @bp.route("/verify/<kind>/<int:id>", methods=["POST"])
 def verify(kind, id):
     require_parent()
@@ -53,16 +94,7 @@ def verify(kind, id):
     if action == "verify":
         if not item.done:
             abort(400, "Cian hasn't marked this one done yet.")
-        try:
-            points = int(request.form.get("points", item.points_max or 0))
-        except ValueError:
-            points = item.points_max or 0
-        lo, hi = item.points_min or 0, item.points_max or 0
-        points = max(min(points, hi), min(lo, hi))
-        item.verify_status, item.verified_points = "verified", points
-        item.verified_by, item.verified_at, item.verify_note = who, datetime.now(), note
-        game.log(who, f"Verified {item.title}: {points} of {hi} points"
-                      + (f" ({note})" if note else ""))
+        points = verify_item(item, who, request.form.get("points"), note)
         flash(f"Verified: {item.title}, {points} points.")
     elif action == "reject":
         item.done, item.done_at = False, None

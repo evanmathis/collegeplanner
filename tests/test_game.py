@@ -229,3 +229,30 @@ def test_excusing_a_late_check_off_counts_as_on_time(app):
     evan.post(f"/verify/{kind}/{i}", data={"_csrf": token(evan), "action": "excuse"})
     with app.app_context():
         assert game.scoreboard()["money"]["earned"] == 50
+
+
+def test_verify_selected_in_bulk(app):
+    k = ids(app)
+    cian, evan = login(app, "Cian"), login(app, "Evan", "1234")
+    for title in ("Big application", "Small step"):
+        kind, i = k[title]
+        cian.post(f"/{kind}/{i}/toggle", data={"_csrf": token(cian), "next": "/"})
+    html = evan.get("/scoreboard").get_data(as_text=True)
+    assert "Verify selected" in html and 'class="bulk-pick"' in html
+    assert "Verify selected" not in cian.get("/scoreboard").get_data(as_text=True)
+    big, small, late = k["Big application"], k["Small step"], k["Already late"]
+    picks = [f"{big[0]}:{big[1]}", f"{small[0]}:{small[1]}", f"{late[0]}:{late[1]}", "bogus:1"]
+    # Cian can't bulk verify either.
+    assert cian.post("/verify-selected", data={"_csrf": token(cian), "item": picks}).status_code == 403
+    evan.post("/verify-selected", data={
+        "_csrf": token(evan), "item": picks,
+        f"points_{big[0]}_{big[1]}": "22", f"note_{big[0]}_{big[1]}": "Nice essay",
+        f"points_{small[0]}_{small[1]}": "999"})
+    with app.app_context():
+        d = db.session.get(Deadline, big[1])
+        s = db.session.get(Task, small[1])
+        t = db.session.get(Task, late[1])
+        assert (d.verify_status, d.verified_points, d.verify_note) == ("verified", 22, "Nice essay")
+        assert (s.verify_status, s.verified_points) == ("verified", 10)  # clamped to max
+        assert t.verify_status != "verified"  # not done, so skipped
+        assert GameLog.query.filter(GameLog.what.like("Verified%")).count() == 2

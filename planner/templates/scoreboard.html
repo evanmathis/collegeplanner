@@ -42,16 +42,25 @@
 {% if pending %}
 <section>
   <h2>Waiting for a parent</h2>
+  {% if is_parent %}
+  <form method="post" action="{{ url_for('planner.verify_selected') }}" id="bulk-verify" class="bulk-bar">
+    {{ csrf() }}<input type="hidden" name="next" value="{{ request.full_path }}">
+    <label class="pick-all"><input type="checkbox" id="select-all"> Select all</label>
+    <button class="btn small keep" id="bulk-btn">Verify selected</button>
+    <span class="small muted">Uses the points and note typed on each row.</span>
+  </form>
+  {% endif %}
   <ul class="game-list">
   {% for r in pending %}{% set it = r.item %}
     <li class="card game-row">
+      {% if is_parent %}<input type="checkbox" class="bulk-pick" form="bulk-verify" name="item" value="{{ r.kind }}:{{ it.id }}" aria-label="Select {{ it.title }}">{% endif %}
       <div class="g-main"><b>{{ it.title }}</b>{% if it.school %} <span class="muted small">{{ it.school.name }}</span>{% endif %}
         <div class="small muted">Done {{ it.done_at.strftime('%b %-d') }}{% if it.due_date %}, due {{ it.due_date.strftime('%b %-d') }}{% endif %} · {{ it.points_min }}–{{ it.points_max }} points · up to {{ r.value|money }}</div></div>
       {% if is_parent %}
       <form method="post" action="{{ url_for('planner.verify', kind=r.kind, id=it.id) }}" class="inline-form">
         {{ csrf() }}<input type="hidden" name="next" value="{{ request.full_path }}">
-        <input type="number" name="points" min="{{ it.points_min }}" max="{{ it.points_max }}" value="{{ it.points_max }}" aria-label="Points" class="pts">
-        <input name="note" placeholder="Note (optional)" aria-label="Note">
+        <input type="number" name="points" min="{{ it.points_min }}" max="{{ it.points_max }}" value="{{ it.points_max }}" aria-label="Points" class="pts" data-bulk="points_{{ r.kind }}_{{ it.id }}">
+        <input name="note" placeholder="Note (optional)" aria-label="Note" data-bulk="note_{{ r.kind }}_{{ it.id }}">
         <button class="btn small keep" name="action" value="verify">Verify</button>
         <button class="btn small" name="action" value="reject">Send back</button>
       </form>
@@ -59,6 +68,39 @@
     </li>
   {% endfor %}
   </ul>
+  {% if is_parent %}
+  <script>
+    // Select all, keep the button's count current, and send each ticked row's points and note along.
+    (function () {
+      var form = document.getElementById('bulk-verify'), all = document.getElementById('select-all'),
+          btn = document.getElementById('bulk-btn'),
+          picks = Array.prototype.slice.call(document.querySelectorAll('.bulk-pick'));
+      function update() {
+        var n = picks.filter(function (p) { return p.checked; }).length;
+        btn.disabled = n === 0;
+        btn.textContent = n ? 'Verify selected (' + n + ')' : 'Verify selected';
+        all.checked = n > 0 && n === picks.length;
+        all.indeterminate = n > 0 && n < picks.length;
+      }
+      all.addEventListener('change', function () {
+        picks.forEach(function (p) { p.checked = all.checked; });
+        update();
+      });
+      picks.forEach(function (p) { p.addEventListener('change', update); });
+      form.addEventListener('submit', function () {
+        picks.forEach(function (p) {
+          if (!p.checked) return;
+          p.closest('li').querySelectorAll('[data-bulk]').forEach(function (f) {
+            var h = document.createElement('input');
+            h.type = 'hidden'; h.name = f.getAttribute('data-bulk'); h.value = f.value;
+            form.appendChild(h);
+          });
+        });
+      });
+      update();
+    })();
+  </script>
+  {% endif %}
 </section>
 {% endif %}
 
