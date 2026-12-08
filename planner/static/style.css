@@ -319,6 +319,10 @@ input.pts { width: 4.5rem; }
 .game-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .55rem; }
 .game-row { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; justify-content: space-between; padding: .85rem 1.1rem; }
 .g-main { flex: 1 1 260px; min-width: 0; }
+.bulk-bar { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin: 0 0 .6rem; padding-left: 1.1rem; }
+.bulk-bar .pick-all { display: inline-flex; gap: .4rem; align-items: center; font-weight: 500; }
+.bulk-bar button:disabled { opacity: .45; cursor: default; }
+input.bulk-pick, .bulk-bar input[type=checkbox] { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); flex: none; }
 .stake { font-weight: 700; color: var(--good); }
 .settings-row { display: flex; flex-wrap: wrap; gap: .8rem; align-items: center; justify-content: space-between; }
 .settings-row p { margin: .2rem 0 0; }
